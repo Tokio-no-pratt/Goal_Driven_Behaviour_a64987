@@ -2,79 +2,42 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
+using System.Linq;
 
-public abstract class GAgent : MonoBehaviour
+
+public class SubGoal
 {
-    public string actionName = "Action";
-    public float cost = 1.0f;
+    public Dictionary<string, int> sgoals;
+    public bool remove;
 
-    public GameObject target;
-    public GameObject targetTag;
-
-    public float duration = 0;
-
-    public WorldState[] preCondition;
-    public WorldState[] afterEffects;
-
-    public NavMeshAgent agent;
-
-    [System.NonSerialized]
-    public Dictionary<string, int> preconditions =
-        new Dictionary<string, int>();
-
-    [System.NonSerialized]
-    public Dictionary<string, int> effects =
-        new Dictionary<string, int>();
-
-    public WorldStates agentBeliefs;
-
-    public bool running = false;
-
-    private void Awake()
+    public SubGoal(string s, int i, bool r)
     {
-        agent = GetComponent<NavMeshAgent>();
-
-        preconditions.Clear();
-        effects.Clear();
-
-        if (preCondition != null)
-        {
-            foreach (WorldState w in preCondition)
-            {
-                preconditions.Add(w.key, w.value);
-            }
-        }
-
-        if (afterEffects != null)
-        {
-            foreach (WorldState w in afterEffects)
-            {
-                effects.Add(w.key, w.value);
-            }
-        }
+        sgoals = new Dictionary<string, int>();
+        sgoals.Add(s, i);
+        remove = r;
     }
-
-    public bool Achievable()
-    {
-        return true;
-    }
-
-    public bool IsAchievableGiven(
-        Dictionary<string, int> conditions)
-    {
-        foreach (KeyValuePair<string, int> p in preconditions)
-        {
-            if (!conditions.ContainsKey(p.Key))
-                return false;
-        }
-
-        return true;
-    }
-
-    public abstract bool PrePerform();
-
-    public abstract bool PostPerform();
 }
+public class GAgent : MonoBehaviour
+{
 
+    public List<GAction> actions = new List<GAction>();
+    public Dictionary<SubGoal, int> goals = new Dictionary<SubGoal, int>();
 
+    GPlanner planner;
+    Queue<GAction> actionQuueue;
+    public GAction currentAction;
+    SubGoal currentGoal;
+
+    void Start()
+    {
+        GAction[] acts = this.GetComponents<GAction>();
+        foreach (GAction a in acts)
+            actions.Add(a);
+    }
+
+    void LateUpdate()
+    {
+
+    }
+
+}
