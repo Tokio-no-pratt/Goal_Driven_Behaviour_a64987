@@ -1,5 +1,6 @@
 
 
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -26,7 +27,7 @@ public class GPlanner
 {
     public Queue<GAction> plan(
         List<GAction> actions,
-        Dictionary<SubGoal, int> goal,
+        Dictionary<string, int> goal,
         WorldStates states)
     {
         List<GAction> usableActions = new List<GAction>();
@@ -65,16 +66,9 @@ public class GPlanner
 
         foreach (Node leaf in leaves)
         {
-            if (cheapest == null)
+            if (cheapest == null || leaf.cost < cheapest.cost)
             {
                 cheapest = leaf;
-            }
-            else
-            {
-                if (leaf.cost < cheapest.cost)
-                {
-                    cheapest = leaf;
-                }
             }
         }
 
@@ -113,20 +107,20 @@ public class GPlanner
         Node parent,
         List<Node> leaves,
         List<GAction> usableActions,
-        Dictionary<SubGoal, int> goal)
+        Dictionary<string, int> goal)
     {
         bool foundPath = false;
 
         foreach (GAction action in usableActions)
         {
-            if (InState(action.preconditions, parent.state))
+            if (action.IsAchievableGiven(parent.state))
             {
                 Dictionary<string, int> currentState =
                     new Dictionary<string, int>(parent.state);
 
-                foreach (KeyValuePair<string, int> effect in action.effects)
+                foreach (KeyValuePair<string, int> eff in action.effects)
                 {
-                    currentState[effect.Key] = effect.Value;
+                    currentState[eff.Key] = eff.Value;
                 }
 
                 Node node = new Node(
@@ -148,7 +142,10 @@ public class GPlanner
 
                     subset.Remove(action);
 
-                    if (BuildGraph(node, leaves, subset, goal))
+                    bool found = BuildGraph( node, leaves, subset, goal);
+
+
+                    if (found)
                     {
                         foundPath = true;
                     }
@@ -159,18 +156,11 @@ public class GPlanner
         return foundPath;
     }
 
-    private bool InState(
-        Dictionary<string, int> test,
-        Dictionary<string, int> state)
+    private bool GoalAchieved(Dictionary<string, int> goal, Dictionary<string, int> state)
     {
-        foreach (KeyValuePair<string, int> condition in test)
+        foreach (KeyValuePair<string, int> g in goal)
         {
-            if (!state.ContainsKey(condition.Key))
-            {
-                return false;
-            }
-
-            if (state[condition.Key] != condition.Value)
+            if (!state.ContainsKey(g.Key))
             {
                 return false;
             }
@@ -178,20 +168,15 @@ public class GPlanner
 
         return true;
     }
-
-    private bool GoalAchieved(
-        Dictionary<SubGoal, int> goal,
-        Dictionary<string, int> state)
+    private List<GAction> ActionSubset(List<GAction> actions, GAction removeMe)
     {
-        foreach (SubGoal subGoal in goal.Keys)
+        List<GAction> subset = new List<GAction>();
+        foreach(GAction a in actions)
         {
-            if (InState(subGoal.sgoals, state))
-            {
-                return true;
-            }
+            if (!a.Equals(removeMe))
+                subset.Add(a);
         }
-
-        return false;
+        return subset;
     }
 }
 
