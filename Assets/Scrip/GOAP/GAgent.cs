@@ -1,5 +1,6 @@
 
 
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -32,20 +33,24 @@ public class GAgent : MonoBehaviour
     public GAction currentAction;
     SubGoal currentGoal;
 
+    bool invoked = false;
+
     protected virtual void Start()
     {
         GAction[] acts = GetComponents<GAction>();
 
         foreach (GAction a in acts)
-       
-            actions.Add(a);
-        
+        {
+            if (!actions.Contains(a))
+                actions.Add(a);
+        }
     }
-
-    bool invoked = false;
 
     void CompleteAction()
     {
+        if (currentAction == null)
+            return;
+
         currentAction.running = false;
         currentAction.PostPerform();
         invoked = false;
@@ -55,13 +60,22 @@ public class GAgent : MonoBehaviour
     {
         if (currentAction != null && currentAction.running)
         {
-            if (currentAction.agent.hasPath &&
-                currentAction.agent.remainingDistance < 1f)
+            if (currentAction.target != null &&
+                currentAction.agent != null)
             {
-                if (!invoked)
+                if (currentAction.agent.hasPath &&
+                    currentAction.agent.remainingDistance < 2f)
                 {
-                    Invoke("CompleteAction", currentAction.duration);
-                    invoked = true;
+                    Debug.Log("Distance to Goal: " +
+                        currentAction.agent.remainingDistance);
+
+                    if (!invoked)
+                    {
+                        Invoke("CompleteAction",
+                            currentAction.duration);
+
+                        invoked = true;
+                    }
                 }
             }
         }
@@ -93,35 +107,56 @@ public class GAgent : MonoBehaviour
 
         if (actionQueue != null && actionQueue.Count == 0)
         {
-            if (currentGoal.remove)
+            if (currentGoal != null && currentGoal.remove)
             {
                 goals.Remove(currentGoal);
             }
+
             planner = null;
+            actionQueue = null;
+            currentAction = null;
         }
 
-        if(actionQueue != null && actionQueue.Count > 0)
+        if (actionQueue != null && actionQueue.Count > 0)
         {
             currentAction = actionQueue.Dequeue();
+
             if (currentAction.PrePerform())
             {
-                if (currentAction.target == null && currentAction.targetTag != "")
-                    currentAction.target = GameObject.FindWithTag(currentAction.targetTag);
-
-
-                if (currentAction.target = null)
+                if (currentAction.target == null &&
+                    currentAction.targetTag != "")
                 {
-                    currentAction.running = true;
-                    currentAction.agent.SetDestination(currentAction.target.transform.position);
+                    currentAction.target =
+                        GameObject.FindWithTag(
+                            currentAction.targetTag
+                        );
                 }
 
-            }
+                if (currentAction.target != null &&
+                    currentAction.agent != null)
+                {
+                    currentAction.running = true;
 
+                    currentAction.agent.SetDestination(
+                        currentAction.target.transform.position
+                    );
+                }
+                else
+                {
+                    Debug.LogWarning(
+                        "Action sem target ou NavMeshAgent!"
+                    );
+
+                    actionQueue = null;
+                    currentAction = null;
+                }
+            }
             else
             {
                 actionQueue = null;
+                currentAction = null;
             }
         }
-            
     }
 }
+
