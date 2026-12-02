@@ -1,18 +1,17 @@
-
-
-
-using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
+using System.Collections;
 using System.Linq;
+using UnityEngine;
 
 public class SubGoal
 {
+
     public Dictionary<string, int> sgoals;
     public bool remove;
 
     public SubGoal(string s, int i, bool r)
     {
+
         sgoals = new Dictionary<string, int>();
         sgoals.Add(s, i);
         remove = r;
@@ -22,34 +21,30 @@ public class SubGoal
 public class GAgent : MonoBehaviour
 {
     public List<GAction> actions = new List<GAction>();
-
-    [System.NonSerialized]
-    public Dictionary<SubGoal, int> goals =
-        new Dictionary<SubGoal, int>();
+    public Dictionary<SubGoal, int> goals = new Dictionary<SubGoal, int>();
+    public WorldStates beliefs = new WorldStates();
 
     GPlanner planner;
     Queue<GAction> actionQueue;
-
     public GAction currentAction;
     SubGoal currentGoal;
 
-    bool invoked = false;
-
     protected virtual void Start()
     {
-        GAction[] acts = GetComponents<GAction>();
+
+        GAction[] acts = this.GetComponents<GAction>();
 
         foreach (GAction a in acts)
         {
-            if (!actions.Contains(a))
-                actions.Add(a);
+
+            actions.Add(a);
         }
     }
 
+    bool invoked = false;
+
     void CompleteAction()
     {
-        if (currentAction == null)
-            return;
 
         currentAction.running = false;
         currentAction.PostPerform();
@@ -58,105 +53,78 @@ public class GAgent : MonoBehaviour
 
     void LateUpdate()
     {
+
         if (currentAction != null && currentAction.running)
         {
-            if (currentAction.target != null &&
-                currentAction.agent != null)
+
+            if (currentAction.agent.hasPath && currentAction.agent.remainingDistance < 1f)
             {
-                if (currentAction.agent.hasPath &&
-                    currentAction.agent.remainingDistance < 2f)
+                if (!invoked)
                 {
-                    Debug.Log("Distance to Goal: " +
-                        currentAction.agent.remainingDistance);
-
-                    if (!invoked)
-                    {
-                        Invoke("CompleteAction",
-                            currentAction.duration);
-
-                        invoked = true;
-                    }
+                    Invoke("CompleteAction", currentAction.duration);
+                    invoked = true;
                 }
             }
+            return;
         }
 
         if (planner == null || actionQueue == null)
         {
+
             planner = new GPlanner();
 
-            var sortedGoals =
-                from entry in goals
-                orderby entry.Value descending
-                select entry;
+            var sortedGoals = from entry in goals orderby entry.Value descending select entry;
 
             foreach (KeyValuePair<SubGoal, int> sg in sortedGoals)
             {
-                actionQueue = planner.plan(
-                    actions,
-                    sg.Key.sgoals,
-                    null
-                );
+
+                actionQueue = planner.plan(actions, sg.Key.sgoals, beliefs);
 
                 if (actionQueue != null)
                 {
+
                     currentGoal = sg.Key;
                     break;
                 }
             }
         }
-
         if (actionQueue != null && actionQueue.Count == 0)
         {
-            if (currentGoal != null && currentGoal.remove)
+
+            if (currentGoal.remove)
             {
+
                 goals.Remove(currentGoal);
             }
-
             planner = null;
-            actionQueue = null;
-            currentAction = null;
         }
 
         if (actionQueue != null && actionQueue.Count > 0)
         {
+
             currentAction = actionQueue.Dequeue();
 
             if (currentAction.PrePerform())
             {
-                if (currentAction.target == null &&
-                    currentAction.targetTag != "")
+
+                if (currentAction.target == null && currentAction.targetTag != "")
                 {
-                    currentAction.target =
-                        GameObject.FindWithTag(
-                            currentAction.targetTag
-                        );
+
+                    currentAction.target = GameObject.FindWithTag(currentAction.targetTag);
                 }
 
-                if (currentAction.target != null &&
-                    currentAction.agent != null)
+                if (currentAction.target != null)
                 {
+
                     currentAction.running = true;
-
-                    currentAction.agent.SetDestination(
-                        currentAction.target.transform.position
-                    );
-                }
-                else
-                {
-                    Debug.LogWarning(
-                        "Action sem target ou NavMeshAgent!"
-                    );
-
-                    actionQueue = null;
-                    currentAction = null;
+                    currentAction.agent.SetDestination(currentAction.target.transform.position);
                 }
             }
             else
             {
+
                 actionQueue = null;
-                currentAction = null;
             }
         }
     }
 }
-
